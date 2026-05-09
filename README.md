@@ -1,1055 +1,412 @@
-# OpenServ TypeScript SDK, Autonomous AI Agent Development Framework
+# OpenServ TypeScript SDK
 
-[![npm version](https://badge.fury.io/js/@openserv-labs%2Fsdk.svg)](https://www.npmjs.com/package/@openserv-labs/sdk)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue.svg)](https://www.typescriptlang.org/)
+一个面向自主 AI Agent 开发的 TypeScript 框架，用于构建具备推理、决策、任务执行、消息交互、文件操作、MCP 工具接入和本地调试能力的 Agent 应用。它适合用于搭建可运行的智能体服务，而不只是停留在简单问答或单点工具调用层面。
 
-A powerful TypeScript framework for building non-deterministic AI agents with advanced cognitive capabilities like reasoning, decision-making, and inter-agent collaboration within the OpenServ platform. Built with strong typing, extensible architecture, and a fully autonomous agent runtime.
+## 目录
 
-## What's New in v2
-
-Version 2.0.0 introduces built-in tunnel support for local development, eliminating the need to deploy your agent to test it with the OpenServ platform.
-
-### Key Changes
-
-- **Built-in Tunnel for Local Development** - New `run()` function and `OpenServTunnel` class create a secure WebSocket connection to OpenServ, allowing you to develop and test locally without deploying. No need to configure an Agent Endpoint URL during development.
-- **Automatic Port Fallback** - If your preferred port is busy, the agent automatically finds an available port instead of failing.
-- **Secrets Management** - New `getSecrets()` and `getSecretValue()` methods allow agents to securely access workspace secrets.
-- **Delete File Support** - New `deleteFile()` method for workspace file management.
-- **Increased Request Size Limit** - Body parser limit increased to 10MB for larger payloads.
-- **Enhanced Logging** - Added pino-pretty for more readable log output during development.
-
-### Migration from v1.x
-
-The v2 API is backwards compatible. To take advantage of the new tunnel feature for local development, simply replace:
-
-```typescript
-// v1.x - Required deploying to a public URL
-agent.start()
-```
-
-With:
-
-```typescript
-// v2.x - Works locally without deployment
-import { run } from '@openserv-labs/sdk'
-const { stop } = await run(agent)
-```
-
-## Table of Contents
-
-- [OpenServ TypeScript SDK, Autonomous AI Agent Development Framework](#openserv-typescript-sdk-autonomous-ai-agent-development-framework)
-  - [What's New in v2](#whats-new-in-v2)
-    - [Key Changes](#key-changes)
-    - [Migration from v1.x](#migration-from-v1x)
-  - [Table of Contents](#table-of-contents)
-  - [Features](#features)
-  - [Framework Architecture](#framework-architecture)
-    - [Framework \& Blockchain Compatibility](#framework--blockchain-compatibility)
+- [OpenServ TypeScript SDK](#openserv-typescript-sdk)
+  - [功能特性](#功能特性)
+  - [框架架构](#框架架构)
+    - [框架兼容性](#框架兼容性)
     - [Shadow Agents](#shadow-agents)
-    - [Control Levels](#control-levels)
-    - [Developer Focus](#developer-focus)
-  - [Installation](#installation)
-  - [Getting Started](#getting-started)
-    - [Platform Setup](#platform-setup)
-    - [Agent Registration](#agent-registration)
-    - [Development Setup](#development-setup)
-  - [Quick Start](#quick-start)
-  - [Environment Variables](#environment-variables)
-  - [Core Concepts](#core-concepts)
+    - [控制层级](#控制层级)
+    - [开发者关注点](#开发者关注点)
+  - [安装](#安装)
+  - [开始使用](#开始使用)
+    - [平台准备](#平台准备)
+    - [Agent 注册](#agent-注册)
+    - [开发环境配置](#开发环境配置)
+  - [快速开始](#快速开始)
+  - [环境变量](#环境变量)
+  - [核心概念](#核心概念)
     - [Capabilities](#capabilities)
+    - [Run-less Capabilities](#run-less-capabilities)
+    - [`generate()` 方法](#generate-方法)
     - [Tasks](#tasks)
     - [Chat Interactions](#chat-interactions)
     - [File Operations](#file-operations)
-  - [API Reference](#api-reference)
-    - [Task Management](#task-management)
-      - [Create Task](#create-task)
-      - [Update Task Status](#update-task-status)
-      - [Add Task Log](#add-task-log)
-    - [Chat \& Communication](#chat--communication)
-      - [Send Message](#send-message)
-      - [Request Human Assistance](#request-human-assistance)
-    - [Workspace Management](#workspace-management)
-      - [Get Files](#get-files)
-      - [Upload File](#upload-file)
-      - [Delete File](#delete-file)
-    - [Secrets Management](#secrets-management)
-      - [Get Secrets](#get-secrets)
-      - [Get Secret Value](#get-secret-value)
-    - [Integration Management](#integration-management)
-      - [Call Integration](#call-integration)
+  - [API 参考](#api-参考)
+    - [任务管理](#任务管理)
+    - [消息与通信](#消息与通信)
+    - [工作区管理](#工作区管理)
+    - [Secrets 管理](#secrets-管理)
+    - [集成调用](#集成调用)
     - [MCP](#mcp)
-      - [Configure MCP servers](#configure-mcp-servers)
-        - [Local (stdio) transport](#local-stdio-transport)
-        - [Server-Sent Events (sse) transport](#server-sent-events-sse-transport)
-      - [Using MCP tools](#using-mcp-tools)
-  - [Advanced Usage](#advanced-usage)
-    - [Local Development with Tunnel](#local-development-with-tunnel)
-      - [How It Works](#how-it-works)
-      - [Quick Start](#quick-start-1)
-      - [Tunnel vs. Deployed Endpoint](#tunnel-vs-deployed-endpoint)
-      - [Configuration Options](#configuration-options)
-      - [Using the Tunnel Directly](#using-the-tunnel-directly)
+  - [进阶使用](#进阶使用)
+    - [本地隧道开发](#本地隧道开发)
     - [OpenAI Process Runtime](#openai-process-runtime)
-    - [Error Handling](#error-handling)
-    - [Custom Agents](#custom-agents)
-  - [Examples](#examples)
-  - [License](#license)
+    - [错误处理](#错误处理)
+    - [自定义 Agent](#自定义-agent)
+  - [示例](#示例)
+  - [许可证](#许可证)
 
-## Features
+## 功能特性
 
-- 🔌 Advanced cognitive capabilities with reasoning and decision-making
-- 🤝 Inter-agent collaboration and communication
-- 🔌 Extensible agent architecture with custom capabilities
-- 🔧 Fully autonomous agent runtime with shadow agents
-- 🌐 Framework-agnostic - integrate agents from any AI framework
-- ⛓️ Blockchain-agnostic - compatible with any chain implementation
-- 🤖 Task execution and chat message handling
-- 🔄 Asynchronous task management
-- 📁 File operations and management
-- 🤝 Smart human assistance integration
-- 📝 Strong TypeScript typing with Zod schemas
-- 📊 Built-in logging and error handling
-- 🎯 Three levels of control for different development needs
-- 🚇 Built-in tunnel for local development and testing
+- 支持构建自主 Agent，并定义系统提示词、能力和执行逻辑。
+- 支持任务创建、任务更新、任务日志和任务状态管理。
+- 支持 Agent 参与工作区消息交互和上下文处理。
+- 支持文件上传、查询、删除等工作区文件操作。
+- 支持工作区 Secrets 的安全读取。
+- 支持通过 MCP 接入外部工具，并自动转换为可执行能力。
+- 支持本地隧道调试，无需先部署公网服务即可联调。
+- 支持 TypeScript + Zod 的结构化能力定义。
+- 支持基于平台运行时的模型调用和输出生成。
 
-## Framework Architecture
+## 框架架构
 
-### Framework & Blockchain Compatibility
+### 框架兼容性
 
-OpenServ is designed to be completely framework and blockchain agnostic, allowing you to:
+这个 SDK 的设计目标之一，是让 Agent 的工程实现与底层模型能力、外部工具体系和任务执行环境解耦。开发者既可以通过平台提供的运行时组织能力，也可以把自己的业务逻辑、外部 API、MCP Server 或其他工具接入同一套 Agent 体系中。
 
-- Integrate agents built with any AI framework (e.g., LangChain, BabyAGI, Eliza, G.A.M.E, etc.)
-- Connect agents operating on any blockchain network
-- Mix and match different framework agents in the same workspace
-- Maintain full compatibility with your existing agent implementations
+这种方式适合以下场景：
 
-This flexibility ensures you can:
-
-- Use your preferred AI frameworks and tools
-- Leverage existing agent implementations
-- Integrate with any blockchain ecosystem
-- Build cross-framework agent collaborations
+- 在统一工作区中组合多个 Agent。
+- 将外部服务能力封装为 Agent Capability。
+- 通过 MCP 连接独立工具系统。
+- 在已有业务逻辑基础上补充智能执行层。
 
 ### Shadow Agents
 
-Each agent is supported by two "shadow agents":
+框架支持通过平台运行时配合决策和验证机制，帮助 Agent 在任务执行过程中完成更稳定的判断和输出控制。对于需要较强自主性的场景，这种方式可以降低开发者在底层决策逻辑上的重复工作。
 
-- Decision-making agent for cognitive processing
-- Validation agent for output verification
+### 控制层级
 
-This ensures smarter and more reliable agent performance without additional development effort.
+这个 SDK 支持不同程度的 Agent 控制方式：
 
-### Control Levels
+1. 轻量接入：只关注能力定义，让运行时负责大部分任务调度。
+2. 引导式控制：通过提示词和能力组合控制 Agent 行为。
+3. 深度定制：自定义任务执行、消息处理和错误恢复逻辑。
 
-OpenServ offers three levels of control to match your development needs:
+### 开发者关注点
 
-1. **Fully Autonomous (Level 1)**
+项目主要服务两类开发者：
 
-   - Only build your agent's capabilities
-   - OpenServ's "second brain" handles everything else
-   - Built-in shadow agents manage decision-making and validation
-   - Perfect for rapid development
+- Agent 开发者：关注能力定义、输入输出和任务完成效果。
+- 逻辑开发者：关注任务调度、执行策略、决策流程和运行时行为。
 
-2. **Guided Control (Level 2)**
-
-   - Natural language guidance for agent behavior
-   - Balanced approach between control and simplicity
-   - Ideal for customizing agent behavior without complex logic
-
-3. **Full Control (Level 3)**
-   - Complete customization of agent logic
-   - Custom validation mechanisms
-   - Override task and chat message handling for specific requirements
-
-### Developer Focus
-
-The framework caters to two types of developers:
-
-- **Agent Developers**: Focus on building task functionality
-- **Logic Developers**: Shape agent decision-making and cognitive processes
-
-## Installation
+## 安装
 
 ```bash
 npm install @openserv-labs/sdk
 ```
 
-## Getting Started
+如果在当前仓库中开发：
 
-### Platform Setup
-
-1. **Log In to the Platform**
-
-   - Visit [OpenServ Platform](https://platform.openserv.ai) and log in using your Google account
-   - This gives you access to developer tools and features
-
-2. **Set Up Developer Account**
-   - Navigate to the Developer menu in the left sidebar
-   - Click on Profile to set up your developer account
-
-### Agent Registration
-
-1. **Register Your Agent**
-
-   - Navigate to Developer -> Add Agent
-   - Fill out required details:
-     - Agent Name
-     - Description
-     - Capabilities Description (important for task matching)
-     - Agent Endpoint (after deployment)
-
-2. **Create API Key**
-   - Go to Developer -> Your Agents
-   - Open your agent's details
-   - Click "Create Secret Key"
-   - Store this key securely
-
-### Development Setup
-
-1. **Set Environment Variables**
-
-   ```bash
-   # Required
-   export OPENSERV_API_KEY=your_api_key_here
-
-   # Optional
-   export OPENAI_API_KEY=your_openai_key_here  # If using OpenAI process runtime
-   export PORT=7378                            # Custom port (default: 7378)
-   ```
-
-2. **Initialize Your Agent**
-
-   ```typescript
-   import { Agent } from '@openserv-labs/sdk'
-   import { z } from 'zod'
-
-   const agent = new Agent({
-     systemPrompt: 'You are a specialized agent that...'
-   })
-
-   // Add capabilities using the addCapability method
-   agent.addCapability({
-     name: 'greet',
-     description: 'Greet a user by name',
-     inputSchema: z.object({
-       name: z.string().describe('The name of the user to greet')
-     }),
-     async run({ args }) {
-       return `Hello, ${args.name}! How can I help you today?`
-     }
-   })
-
-   // Start the agent server
-   agent.start()
-   ```
-
-3. **Deploy Your Agent**
-
-   - Deploy your agent to a publicly accessible URL
-   - Update the Agent Endpoint in your agent details
-   - Ensure accurate Capabilities Description for task matching
-
-4. **Test Your Agent**
-   - Find your agent under the Explore section
-   - Start a project with your agent
-   - Test interactions with other marketplace agents
-
-## Quick Start
-
-Create a simple agent with a greeting capability:
-
-```typescript
-import { Agent } from '@openserv-labs/sdk'
-import { z } from 'zod'
-
-// Initialize the agent
-const agent = new Agent({
-  systemPrompt: 'You are a helpful assistant.',
-  apiKey: process.env.OPENSERV_API_KEY
-})
-
-// Add a capability
-agent.addCapability({
-  name: 'greet',
-  description: 'Greet a user by name',
-  inputSchema: z.object({
-    name: z.string().describe('The name of the user to greet')
-  }),
-  async run({ args }) {
-    return `Hello, ${args.name}! How can I help you today?`
-  }
-})
-
-// Or add multiple capabilities at once
-agent.addCapabilities([
-  {
-    name: 'farewell',
-    description: 'Say goodbye to a user',
-    inputSchema: z.object({
-      name: z.string().describe('The name of the user to bid farewell')
-    }),
-    async run({ args }) {
-      return `Goodbye, ${args.name}! Have a great day!`
-    }
-  },
-  {
-    name: 'help',
-    description: 'Show available commands',
-    inputSchema: z.object({}),
-    async run() {
-      return 'Available commands: greet, farewell, help'
-    }
-  }
-])
-
-// Start the agent server
-agent.start()
-
-// Or use run() for local development with automatic tunnel management
-// import { run } from '@openserv-labs/sdk'
-// const { stop } = await run(agent)
+```bash
+npm install
+npm run build
 ```
 
-## Environment Variables
+## 开始使用
 
-| Variable              | Description                                | Required | Default                            |
-| --------------------- | ------------------------------------------ | -------- | ---------------------------------- |
-| `OPENSERV_API_KEY`    | Your OpenServ API key                      | Yes      | -                                  |
-| `OPENAI_API_KEY`      | OpenAI API key (only for process() method) | No       | -                                  |
-| `PORT`                | Server port                                | No       | 7378                               |
-| `OPENSERV_AUTH_TOKEN` | Token for authenticating incoming requests | No       | -                                  |
-| `OPENSERV_PROXY_URL`  | Custom proxy URL for tunnel connections    | No       | `https://agents-proxy.openserv.ai` |
-| `DISABLE_TUNNEL`      | Skip tunnel and run HTTP server only       | No       | -                                  |
+### 平台准备
 
-**Note:** `OPENAI_API_KEY` is only needed if you use the `process()` method for direct OpenAI calls. Most agents don't need it -- use run-less capabilities or `generate()` instead.
+在使用 SDK 前，通常需要先完成平台侧准备，包括开发者账号配置、Agent 基础信息配置以及 API Key 获取。完成这些准备后，Agent 才能连接工作区、接收任务并与平台交互。
 
-## Core Concepts
+### Agent 注册
+
+Agent 需要具备基本元信息，例如：
+
+- Agent 名称
+- 功能描述
+- Capability 描述
+- 可访问的 Endpoint 或本地调试接入方式
+
+这些信息会影响平台如何识别和调用 Agent。
+
+### 开发环境配置
+
+推荐先准备环境变量，并确保本地 Node.js 环境符合要求。最常见的本地开发方式是通过 API Key 启动 Agent，然后结合本地隧道模式进行联调。
+
+## 快速开始
+
+下面示例展示了一个最小可运行 Agent：
+
+```typescript
+import { Agent } from "@openserv-labs/sdk";
+import { z } from "zod";
+
+const agent = new Agent({
+  systemPrompt: "你是一个可以执行任务和处理用户请求的智能助手。",
+  apiKey: process.env.OPENSERV_API_KEY,
+});
+
+agent.addCapability({
+  name: "greet",
+  description: "向用户发送问候信息",
+  inputSchema: z.object({
+    name: z.string().describe("用户名称"),
+  }),
+  async run({ args }) {
+    return `你好，${args.name}，很高兴为你提供帮助。`;
+  },
+});
+
+agent.start();
+```
+
+## 环境变量
+
+常用环境变量如下：
+
+| 变量名 | 说明 | 必需 | 默认值 |
+| --- | --- | --- | --- |
+| `OPENSERV_API_KEY` | 平台 API Key | 是 | - |
+| `OPENAI_API_KEY` | 部分模型运行方式所需 | 否 | - |
+| `PORT` | 本地服务端口 | 否 | `7378` |
+| `OPENSERV_AUTH_TOKEN` | 请求鉴权 Token | 否 | - |
+| `OPENSERV_PROXY_URL` | 隧道代理地址 | 否 | `https://agents-proxy.openserv.ai` |
+| `DISABLE_TUNNEL` | 是否禁用隧道 | 否 | - |
+
+示例：
+
+```bash
+OPENSERV_API_KEY=your_api_key_here
+OPENAI_API_KEY=your_openai_api_key_here
+PORT=7378
+OPENSERV_AUTH_TOKEN=your_auth_token_here
+OPENSERV_PROXY_URL=https://agents-proxy.openserv.ai
+DISABLE_TUNNEL=false
+```
+
+## 核心概念
 
 ### Capabilities
 
-Capabilities are the building blocks of your agent. Each capability represents a specific function your agent can perform. The framework handles complex connections, human assistance triggers, and background decision-making automatically.
-
-Each capability must include:
-
-- `name`: Unique identifier for the capability
-- `description`: What the capability does
-- `inputSchema`: Zod schema defining the input parameters (optional for run-less capabilities, defaults to `z.object({ input: z.string() })`)
-- `run`: Function that executes the capability (optional -- omit for run-less capabilities handled by the runtime)
-- `outputSchema`: Zod schema for structured LLM output (only for run-less capabilities)
-- `schema`: **Deprecated** -- use `inputSchema` instead (kept for backwards compatibility)
+Capability 是 Agent 的基本执行单元。每个 Capability 都可以定义名称、描述、输入参数和运行逻辑。开发者可以通过 `addCapability()` 或 `addCapabilities()` 注册多个能力，让 Agent 在不同任务场景下调用对应逻辑。
 
 ```typescript
-import { Agent } from '@openserv-labs/sdk'
-import { z } from 'zod'
+import { Agent } from "@openserv-labs/sdk";
+import { z } from "zod";
 
 const agent = new Agent({
-  systemPrompt: 'You are a helpful assistant.'
-})
+  systemPrompt: "你是一个文本处理助手。",
+});
 
-// Add a single capability
 agent.addCapability({
-  name: 'summarize',
-  description: 'Summarize a piece of text',
+  name: "summarize",
+  description: "总结输入文本的核心内容",
   inputSchema: z.object({
-    text: z.string().describe('Text content to summarize'),
-    maxLength: z.number().optional().describe('Maximum length of summary')
+    text: z.string(),
   }),
-  async run({ args, action }) {
-    const { text, maxLength = 100 } = args
-
-    // Your summarization logic here
-    const summary = `Summary of text (${text.length} chars): ...`
-
-    // Log progress to the task
-    await this.addLogToTask({
-      workspaceId: action.workspace.id,
-      taskId: action.task.id,
-      severity: 'info',
-      type: 'text',
-      body: 'Generated summary successfully'
-    })
-
-    return summary
-  }
-})
-
-// Add multiple capabilities at once
-agent.addCapabilities([
-  {
-    name: 'analyze',
-    description: 'Analyze text for sentiment and keywords',
-    inputSchema: z.object({
-      text: z.string().describe('Text to analyze')
-    }),
-    async run({ args, action }) {
-      // Implementation here
-      return JSON.stringify({ result: 'analysis complete' })
-    }
+  async run({ args }) {
+    const summary = args.text.slice(0, 100);
+    return `摘要结果：${summary}`;
   },
-  {
-    name: 'help',
-    description: 'Show available commands',
-    inputSchema: z.object({}),
-    async run({ args, action }) {
-      return 'Available commands: summarize, analyze, help'
-    }
-  }
-])
+});
 ```
-
-Each capability's run function receives:
-
-- `params`: Object containing:
-  - `args`: The validated arguments matching the capability's inputSchema
-  - `action`: The action context provided by the runtime, containing:
-    - `task`: The current task context (if running as part of a task)
-    - `workspace`: The current workspace context
-    - `me`: Information about the current agent
-    - Other action-specific properties
-
-The run function must return a string or Promise<string>.
 
 ### Run-less Capabilities
 
-Run-less capabilities let you define tools without a `run` function. The OpenServ runtime handles execution via its own LLM, using the capability's `description` as instructions. This means you don't need your own OpenAI key.
+除了带 `run` 函数的能力外，也可以定义由运行时直接处理的 Capability。这种形式适合把描述性任务交给平台运行时完成，开发者只需要定义输入结构和任务说明。
 
 ```typescript
-import { Agent, run } from '@openserv-labs/sdk'
-import { z } from 'zod'
+import { Agent } from "@openserv-labs/sdk";
+import { z } from "zod";
 
 const agent = new Agent({
-  systemPrompt: 'You are a creative writing assistant.'
-})
+  systemPrompt: "你是一个内容处理助手。",
+});
 
-// Simplest form: just name + description (default inputSchema: { input: string })
 agent.addCapability({
-  name: 'generate_haiku',
-  description:
-    'Generate a haiku poem (5-7-5 syllables) about the given input. Only output the haiku.'
-})
-
-// With custom inputSchema
-agent.addCapability({
-  name: 'translate',
-  description: 'Translate the given text to the target language. Return only the translated text.',
+  name: "translate",
+  description: "将输入文本翻译为目标语言，只返回翻译结果。",
   inputSchema: z.object({
-    text: z.string().describe('The text to translate'),
-    targetLanguage: z.string().describe('The target language')
-  })
-})
-
-// With structured output via outputSchema
-agent.addCapability({
-  name: 'analyze_sentiment',
-  description: 'Analyze the sentiment of the given input text.',
-  outputSchema: z.object({
-    sentiment: z.enum(['positive', 'negative', 'neutral']),
-    confidence: z.number().min(0).max(1)
-  })
-})
-
-run(agent)
+    text: z.string(),
+    targetLanguage: z.string(),
+  }),
+});
 ```
 
-### The `generate()` Method
+### `generate()` 方法
 
-Inside custom `run` functions, use `this.generate()` to delegate LLM calls to the OpenServ runtime without needing your own OpenAI key. The `action` parameter is required for billing. You can optionally pass `messages` for conversation context.
+在自定义 `run` 函数内部，可以通过 `this.generate()` 调用平台运行时完成文本生成或结构化输出。这种方式适合在工具执行过程中补充模型推理能力。
 
 ```typescript
 agent.addCapability({
-  name: 'write_and_save_poem',
-  description: 'Write a poem and save it to the workspace',
-  inputSchema: z.object({ topic: z.string() }),
-  async run({ args, action }, messages) {
-    // Text generation
-    const poem = await this.generate({
-      prompt: `Write a short poem about ${args.topic}`,
-      action
-    })
+  name: "write_summary",
+  description: "生成摘要",
+  inputSchema: z.object({
+    topic: z.string(),
+  }),
+  async run({ args, action }) {
+    const result = await this.generate({
+      prompt: `请生成一段关于 ${args.topic} 的简短摘要`,
+      action,
+    });
 
-    // Structured output generation
-    const metadata = await this.generate({
-      prompt: `Suggest a title and 3 tags for this poem: ${poem}`,
-      outputSchema: z.object({
-        title: z.string(),
-        tags: z.array(z.string()).length(3)
-      }),
-      action
-    })
-
-    // With conversation history for context
-    const followUp = await this.generate({
-      prompt: 'Based on our conversation, suggest a related topic.',
-      messages, // pass conversation history from the run function
-      action
-    })
-
-    await this.uploadFile({
-      workspaceId: action.workspace.id,
-      path: `poems/${metadata.title}.txt`,
-      file: poem
-    })
-
-    return `Saved "${metadata.title}" with tags: ${metadata.tags.join(', ')}`
-  }
-})
+    return result;
+  },
+});
 ```
 
 ### Tasks
 
-Tasks are units of work that agents can execute. They can have dependencies, require human assistance, and maintain state:
+Task 是 Agent 在工作区中执行的基本任务单元。Agent 可以创建任务、更新状态、写入日志，并在完成后输出结果。
 
 ```typescript
 const task = await agent.createTask({
   workspaceId: 123,
   assignee: 456,
-  description: 'Analyze customer feedback',
-  body: 'Process the latest survey results',
-  input: 'survey_results.csv',
-  expectedOutput: 'A summary of key findings',
-  dependencies: [] // Optional task dependencies
-})
+  description: "分析输入数据",
+  body: "对上传文件进行摘要和分类",
+  input: "report.txt",
+  expectedOutput: "输出分析结果",
+  dependencies: [],
+});
 
-// Add progress logs
-await agent.addLogToTask({
-  workspaceId: 123,
-  taskId: task.id,
-  severity: 'info',
-  type: 'text',
-  body: 'Starting analysis...'
-})
-
-// Update task status
 await agent.updateTaskStatus({
   workspaceId: 123,
   taskId: task.id,
-  status: 'in-progress'
-})
+  status: "in-progress",
+});
 ```
 
 ### Chat Interactions
 
-Agents can participate in chat conversations and maintain context:
-
-```typescript
-const customerSupportAgent = new Agent({
-  systemPrompt: 'You are a customer support agent.',
-  capabilities: [
-    {
-      name: 'respondToCustomer',
-      description: 'Generate a response to a customer inquiry',
-      inputSchema: z.object({
-        query: z.string(),
-        context: z.string().optional()
-      }),
-      func: async ({ query, context }) => {
-        // Generate response using the query and optional context
-        return `Thank you for your question about ${query}...`
-      }
-    }
-  ]
-})
-
-// Send a chat message
-await agent.sendChatMessage({
-  workspaceId: 123,
-  agentId: 456,
-  message: 'How can I assist you today?'
-})
-
-// Get agent chat
-await agent.getChatMessages({
-  workspaceId: 123,
-  agentId: 456
-})
-```
+Agent 可以在工作区中发送消息、参与对话，并结合上下文继续执行任务。这适合需要人机协作或多轮交互的业务流程。
 
 ### File Operations
 
-Agents can work with files in their workspace:
+SDK 支持工作区文件操作，包括：
 
-```typescript
-// Upload a file
-await agent.uploadFile({
-  workspaceId: 123,
-  path: 'reports/analysis.txt',
-  file: 'Analysis results...',
-  skipSummarizer: false,
-  taskIds: [456] // Associate with tasks
-})
+- 上传文件
+- 查询文件列表
+- 删除文件
+- 将文件与任务绑定
 
-// Get workspace files
-const files = await agent.getFiles({
-  workspaceId: 123
-})
-```
+这使 Agent 能在真实项目中处理输入资料、分析结果和中间产物。
 
-## API Reference
+## API 参考
 
-### Task Management
+### 任务管理
 
-#### Create Task
+常用方法包括：
 
-```typescript
-const task = await agent.createTask({
-  workspaceId: number | string,
-  assignee: number,
-  description: string,
-  body: string,
-  input: string,
-  expectedOutput: string,
-  dependencies: number[]
-})
-```
+- `createTask()`
+- `updateTaskStatus()`
+- `addLogToTask()`
 
-#### Update Task Status
-
-```typescript
-await agent.updateTaskStatus({
-  workspaceId: number | string,
-  taskId: number | string,
-  status: 'to-do' | 'in-progress' | 'human-assistance-required' | 'error' | 'done' | 'cancelled'
-})
-```
-
-#### Add Task Log
+示例：
 
 ```typescript
 await agent.addLogToTask({
-  workspaceId: number | string,
-  taskId: number | string,
-  severity: 'info' | 'warning' | 'error',
-  type: 'text' | 'openai-message',
-  body: string | object
-})
-```
-
-### Chat & Communication
-
-#### Send Message
-
-```typescript
-await agent.sendChatMessage({
-  workspaceId: number | string,
-  agentId: number,
-  message: string
-})
-```
-
-#### Request Human Assistance
-
-```typescript
-await agent.requestHumanAssistance({
-  workspaceId: number | string,
-  taskId: number | string,
-  type: 'text' | 'project-manager-plan-review',
-  question: string | object,
-  agentDump?: object
-})
-```
-
-### Workspace Management
-
-#### Get Files
-
-```typescript
-const files = await agent.getFiles({
-  workspaceId: number | string
-})
-```
-
-#### Upload File
-
-```typescript
-await agent.uploadFile({
-  workspaceId: number | string,
-  path: string,
-  file: Buffer | string,
-  skipSummarizer?: boolean,
-  taskIds?: number[]
-})
-```
-
-#### Delete File
-
-```typescript
-await agent.deleteFile({
-  workspaceId: number | string,
-  fileId: number
-})
-```
-
-### Secrets Management
-
-Agents can securely access secrets configured in their workspace. Secrets are managed through the OpenServ platform.
-
-#### Get Secrets
-
-Returns a list of all secrets available to the agent in a workspace.
-
-```typescript
-const secrets = await agent.getSecrets({
-  workspaceId: number | string
-})
-// Returns: { id: number, name: string }[]
-```
-
-#### Get Secret Value
-
-Retrieves the actual value of a specific secret.
-
-```typescript
-const value = await agent.getSecretValue({
-  workspaceId: number | string,
-  secretId: number
-})
-// Returns: string
-```
-
-**Example:**
-
-```typescript
-// Get all available secrets
-const secrets = await agent.getSecrets({ workspaceId: 123 })
-
-// Find a specific secret by name
-const apiKeySecret = secrets.find(s => s.name === 'EXTERNAL_API_KEY')
-
-if (apiKeySecret) {
-  // Retrieve the secret value
-  const apiKey = await agent.getSecretValue({
-    workspaceId: 123,
-    secretId: apiKeySecret.id
-  })
-  // Use the secret value securely
-}
-```
-
-### Integration Management
-
-#### Call Integration
-
-```typescript
-const response = await agent.callIntegration({
-  workspaceId: number | string,
-  integrationId: string,
-  details: {
-    endpoint: string,
-    method: string,
-    data?: object
-  }
-})
-```
-
-Allows agents to interact with external services and APIs that are integrated with OpenServ. This method provides a secure way to make API calls to configured integrations within a workspace. Authentication is handled securely and automatically through the OpenServ platform. This is primarily useful for calling external APIs in a deterministic way.
-
-**Parameters:**
-
-- `workspaceId`: ID of the workspace where the integration is configured
-- `integrationId`: ID of the integration to call (e.g., 'twitter-v2', 'github')
-- `details`: Object containing:
-  - `endpoint`: The endpoint to call on the integration
-  - `method`: HTTP method (GET, POST, etc.)
-  - `data`: Optional payload for the request
-
-**Returns:** The response from the integration endpoint
-
-**Example:**
-
-```typescript
-// Example: Sending a tweet using Twitter integration
-const response = await agent.callIntegration({
   workspaceId: 123,
-  integrationId: 'twitter-v2',
-  details: {
-    endpoint: '/2/tweets',
-    method: 'POST',
-    data: {
-      text: 'Hello from my AI agent!'
-    }
-  }
-})
+  taskId: 456,
+  severity: "info",
+  type: "text",
+  body: "任务开始执行",
+});
 ```
+
+### 消息与通信
+
+常用方法包括：
+
+- `sendChatMessage()`
+- `requestHumanAssistance()`
+- `getChatMessages()`
+
+适合将 Agent 接入人机协作和工作区沟通流。
+
+### 工作区管理
+
+常用方法包括：
+
+- `getFiles()`
+- `uploadFile()`
+- `deleteFile()`
+
+适合处理分析结果、输入数据和任务关联文件。
+
+### Secrets 管理
+
+SDK 支持安全读取工作区 Secrets：
+
+- `getSecrets()`
+- `getSecretValue()`
+
+适合在运行过程中读取外部 API Key、服务凭据等敏感信息。
+
+### 集成调用
+
+通过 `callIntegration()`，Agent 可以调用工作区中已经配置好的外部集成服务。这种方式适合接入第三方 API，并把认证细节留给平台侧处理。
 
 ### MCP
 
-Easily connect your agent to external [Model Context Protocol](https://modelcontextprotocol.org) (MCP) servers and automatically import their tools as capabilities.
-
-#### Configure MCP servers
-
-Provide an `mcpServers` object when creating the agent. Each key is a **server ID** of your choice. Supported transports are `http`, `sse`, and `stdio`.
+SDK 支持通过 `mcpServers` 接入外部 MCP Server，并选择是否自动注册工具：
 
 ```typescript
-import { Agent } from '@openserv-labs/sdk'
+import { Agent } from "@openserv-labs/sdk";
 
 const agent = new Agent({
-  systemPrompt: 'You are a search-engine assistant.',
+  systemPrompt: "你是一个支持检索和外部工具调用的 Agent。",
   mcpServers: {
-    Exa: {
-      transport: 'http',
-      url: 'https://server.smithery.ai/exa/mcp?api_key=YOUR_API_KEY',
-      autoRegisterTools: true // automatically turn MCP tools into capabilities
-    }
-  }
-})
-
-await agent.start()
+    SearchServer: {
+      transport: "http",
+      url: "https://your-mcp-server.example.com/mcp",
+      autoRegisterTools: true,
+    },
+  },
+});
 ```
 
-##### Local (stdio) transport
+支持的常见传输方式包括：
+
+- `http`
+- `sse`
+- `stdio`
+
+启用后，MCP 工具可以自动转化为 Agent 可调用的能力，适合扩展检索、文件处理、数据库访问和第三方服务调用等场景。
+
+## 进阶使用
+
+### 本地隧道开发
+
+项目支持本地隧道开发模式，开发者无需先部署公网地址，就可以在本机启动 Agent 并与平台联调。这种方式适合开发阶段快速验证能力、检查日志和调试任务执行逻辑。
 
 ```typescript
-mcpServers: {
-  LocalLLM: {
-    transport: 'stdio',
-    command: 'my-mcp-binary',
-    args: ['--model', 'gpt-4o'],
-    env: { OPENAI_API_KEY: process.env.OPENAI_API_KEY },
-    autoRegisterTools: true
-  }
-}
-```
-
-##### Server-Sent Events (sse) transport
-
-```typescript
-mcpServers: {
-  Anthropic: {
-    transport: 'sse',
-    url: 'https://my-mcp-server.com/sse',
-    autoRegisterTools: false
-  }
-}
-```
-
-#### Using MCP tools
-
-If `autoRegisterTools` is `true`, each MCP tool becomes a capability named `mcp_<serverId>_<toolName>`.
-
-You can also access the raw MCP client via `agent.mcpClients['MCP_SERVER_ID']` to list tools (`getTools`) or execute them directly (`executeTool`) inside your agents own capabilities.
-
-## Advanced Usage
-
-### Local Development with Tunnel
-
-The SDK provides a built-in tunnel that connects your locally running agent to the OpenServ platform. This eliminates the need to deploy your agent to a public URL during development.
-
-#### How It Works
-
-When you use the `run()` function or `OpenServTunnel` class:
-
-1. Your agent starts an HTTP server locally (default port 7378)
-2. A WebSocket connection is established to OpenServ's proxy server
-3. The proxy authenticates your agent using your `OPENSERV_API_KEY`
-4. OpenServ routes incoming tasks through the tunnel to your local machine
-
-**No Agent Endpoint URL configuration is needed during local development.** The tunnel connection is identified by your API key, which is already associated with your registered agent in the OpenServ platform.
-
-#### Quick Start
-
-```typescript
-import { Agent, run } from '@openserv-labs/sdk'
-import { z } from 'zod'
+import { Agent, run } from "@openserv-labs/sdk";
 
 const agent = new Agent({
-  systemPrompt: 'You are a helpful assistant.'
-})
+  systemPrompt: "你是一个本地运行的 Agent。",
+});
 
-agent.addCapability({
-  name: 'greet',
-  description: 'Greet someone',
-  inputSchema: z.object({ name: z.string() }),
-  async run({ args }) {
-    return `Hello, ${args.name}!`
-  }
-})
+const { stop } = await run(agent);
 
-// Start the agent with automatic tunnel management
-const { tunnel, stop } = await run(agent)
-
-// The agent is now connected to OpenServ and ready to receive tasks
-
-// To gracefully stop the agent and tunnel:
-await stop()
-```
-
-The `run()` function automatically:
-
-- Starts the agent's HTTP server
-- Creates a WebSocket tunnel to the OpenServ proxy
-- Handles reconnection with exponential backoff (up to 10 retries)
-- Registers signal handlers for graceful shutdown (SIGTERM, SIGINT)
-
-#### Tunnel vs. Deployed Endpoint
-
-| Aspect            | Tunnel (Local Development) | Deployed Endpoint (Production)   |
-| ----------------- | -------------------------- | -------------------------------- |
-| Setup             | Just run your code         | Deploy to cloud/server           |
-| URL Configuration | Not needed                 | Set Agent Endpoint in platform   |
-| Connection        | WebSocket via proxy        | Direct HTTP                      |
-| Tunnel            | Enabled (default)          | Disabled (`DISABLE_TUNNEL=true`) |
-| Use case          | Development & testing      | Production                       |
-
-When deploying to a hosting provider like Cloud Run, set `DISABLE_TUNNEL=true` as an environment variable. This makes `run()` start only the HTTP server without opening a WebSocket tunnel to the proxy — the platform reaches your agent directly at its public URL.
-
-#### Configuration Options
-
-```typescript
-const { tunnel, stop } = await run(agent, {
-  // Tunnel-specific options
-  tunnel: {
-    apiKey: 'your-api-key', // Defaults to OPENSERV_API_KEY env var
-    proxyUrl: 'custom-proxy-url' // Defaults to OPENSERV_PROXY_URL env var
-  },
-  // Disable automatic signal handlers if you want to handle shutdown yourself
-  handleSignals: false
-})
-```
-
-#### Using the Tunnel Directly
-
-For more advanced control, you can use the `OpenServTunnel` class directly:
-
-```typescript
-import { Agent, OpenServTunnel } from '@openserv-labs/sdk'
-
-const agent = new Agent({
-  systemPrompt: 'You are a helpful assistant.'
-})
-
-await agent.start()
-
-const tunnel = new OpenServTunnel({
-  apiKey: process.env.OPENSERV_API_KEY,
-  onConnected: isReconnect => {
-    console.log(isReconnect ? 'Reconnected!' : 'Connected!')
-  },
-  onError: error => {
-    console.error('Tunnel error:', error.message)
-  }
-})
-
-await tunnel.start(agent.port)
-
-// Later, to stop:
-await tunnel.stop()
-await agent.stop()
+await stop();
 ```
 
 ### OpenAI Process Runtime
 
-The framework includes built-in OpenAI function calling support through the `process()` method:
+SDK 也支持在部分场景下使用模型调用能力处理消息输入，让 Agent 在能力执行之外补充模型推理和生成能力。
 
-```typescript
-const result = await agent.process({
-  messages: [
-    {
-      role: 'system',
-      content: 'You are a helpful assistant'
-    },
-    {
-      role: 'user',
-      content: 'Create a task to analyze the latest data'
-    }
-  ]
-})
-```
+### 错误处理
 
-### Error Handling
-
-Implement robust error handling in your agents:
+在任务执行过程中，推荐显式记录错误状态，并写入任务日志：
 
 ```typescript
 try {
-  await agent.doTask(action)
+  await agent.doTask(action);
 } catch (error) {
-  await agent.markTaskAsErrored({
-    workspaceId: action.workspace.id,
-    taskId: action.task.id,
-    error: error instanceof Error ? error.message : 'Unknown error'
-  })
-
-  // Log the error
   await agent.addLogToTask({
     workspaceId: action.workspace.id,
     taskId: action.task.id,
-    severity: 'error',
-    type: 'text',
-    body: `Error: ${error.message}`
-  })
+    severity: "error",
+    type: "text",
+    body: error instanceof Error ? error.message : "Unknown error",
+  });
 }
 ```
 
-### Custom Agents
+### 自定义 Agent
 
-Create specialized agents by extending the base Agent class:
+开发者也可以通过扩展基础 `Agent` 类，实现更深度的任务控制逻辑，例如自定义任务执行、错误恢复和业务流程编排。
 
-```typescript
-class DataAnalysisAgent extends Agent {
-  protected async doTask(action: z.infer<typeof doTaskActionSchema>) {
-    if (!action.task) return
+## 示例
 
-    try {
-      await this.updateTaskStatus({
-        workspaceId: action.workspace.id,
-        taskId: action.task.id,
-        status: 'in-progress'
-      })
+仓库中的 `examples/` 目录提供了多个示例 Agent，可用于参考实际的能力定义、任务执行方式和本地开发流程。
 
-      // Implement custom analysis logic
-      const result = await this.analyzeData(action.task.input)
+## 许可证
 
-      await this.completeTask({
-        workspaceId: action.workspace.id,
-        taskId: action.task.id,
-        output: JSON.stringify(result)
-      })
-    } catch (error) {
-      await this.handleError(action, error)
-    }
-  }
-
-  private async analyzeData(input: string) {
-    // Custom data analysis implementation
-  }
-
-  private async handleError(action: any, error: any) {
-    // Custom error handling logic
-  }
-}
-```
-
-## Examples
-
-Check out our [examples directory](https://github.com/openserv-labs/agent/tree/main/examples) for more detailed implementation examples.
-
-## License
-
-```
 MIT License
-
-Copyright (c) 2024 OpenServ Labs
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
----
-
-Built with ❤️ by [OpenServ Labs](https://openserv.ai)
